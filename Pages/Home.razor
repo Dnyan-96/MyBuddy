@@ -124,6 +124,7 @@
 @code {
     private UserProfile _profile = new();
     private List<TaskItem> _tasks = new();
+    private List<NoteItem> _notes = new();
     private bool _showNoteModal;
     private bool _showTaskModal;
     private string _newNoteTitle = "";
@@ -140,6 +141,7 @@
     {
         _profile = await Storage.GetProfileAsync();
         _tasks = await Storage.GetTasksAsync();
+        _notes = await Storage.GetNotesAsync();
     }
 
     private void OpenNoteModal()
@@ -177,7 +179,9 @@
         };
 
         await Storage.SaveNoteAsync(note);
+        _notes = await Storage.GetNotesAsync();
         _showNoteModal = false;
+        _statusMsg = $"Note \"{note.Title}\" saved offline ({_notes.Count} total).";
         Nav.NavigateTo("/notes");
     }
 

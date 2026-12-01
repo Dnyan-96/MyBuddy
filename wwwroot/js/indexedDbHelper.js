@@ -39,6 +39,7 @@ window.myBuddyDb = {
     },
 
     put: async function (storeName, item) {
+        if (item && !item.id && item.Id) {item.id = item.Id;}
         const db = await this.open();
         return new Promise((resolve, reject) => {
             const tx = db.transaction(storeName, "readwrite");

@@ -1,7 +1,206 @@
 ﻿@page "/"
+@using MyBuddy.Models
+@using MyBuddy.Services
+@inject BuddyStorageService Storage
+@inject NavigationManager Nav
 
-<PageTitle>Home</PageTitle>
+<div class="buddy-topbar">
+    <div class="buddy-user-pill">
+        <div class="buddy-avatar">@Initials</div>
+        <span>Hi, @_profile.DisplayName</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+        <button class="buddy-icon-btn" title="Browse Notes" @onclick='() => Nav.NavigateTo("/notes")'>🔍</button>
+        <button class="buddy-icon-btn" title="Open Tasks">@_tasks.Count(t => !t.IsCompleted)</button>
+    </div>
+</div>
 
-<h1>Hello, world!</h1>
+<div class="buddy-title-block">
+    <h1>My Buddy</h1>
+    <p class="buddy-subtitle">Today @DateTime.Now.ToString("MMMM dd, yyyy")</p>
+</div>
 
-Welcome to your new app.
+<div class="buddy-action-grid">
+    <button class="buddy-big-card note-card" @onclick="OpenNoteModal">
+        <span class="card-icon">+</span>
+        <div>
+            <span class="card-sub">Create</span>
+            <span class="card-title">New Note</span>
+        </div>
+    </button>
+
+    <button class="buddy-big-card task-card" @onclick="OpenTaskModal">
+        <span class="card-icon">+</span>
+        <div>
+            <span class="card-sub">Create</span>
+            <span class="card-title">New Task</span>
+        </div>
+    </button>
+</div>
+
+<div class="buddy-card" style="margin-top:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+            <div style="font-weight:700; font-size:0.92rem;">Complete Your Profile Setup</div>
+            <div style="font-size:0.78rem; color:var(--ink-muted);">@_profile.SetupProgress% Done</div>
+        </div>
+        <button class="buddy-btn-ghost" style="padding:6px 10px; font-size:0.75rem;" @onclick="BumpProgress">+10%</button>
+    </div>
+    <div class="buddy-progress-track">
+        <div class="buddy-progress-fill" style="width:@(_profile.SetupProgress)%;"></div>
+    </div>
+</div>
+
+<div class="buddy-section-label">Actions</div>
+<div class="buddy-quick-row">
+    <button class="buddy-quick-tile" @onclick='() => Nav.NavigateTo("/notes")'>
+        <span>📓</span>
+        <span>Notebook</span>
+    </button>
+    <button class="buddy-quick-tile" @onclick="OpenNoteModal">
+        <span>📷</span>
+        <span>Camera</span>
+    </button>
+    <button class="buddy-quick-tile" @onclick="OpenNoteModal">
+        <span>🎙️</span>
+        <span>Audio</span>
+    </button>
+    <button class="buddy-quick-tile" @onclick='() => Nav.NavigateTo("/calendar")'>
+        <span>🗓️</span>
+        <span>Event</span>
+    </button>
+</div>
+
+<div class="buddy-section-label">Scratch pad</div>
+<div class="buddy-card">
+    <textarea rows="2"
+              class="buddy-scratch-input"
+              placeholder="Jot down a quick thought..."
+              @bind="_profile.ScratchPad"
+              @bind:event="oninput"
+              @onchange="SaveScratchPad"></textarea>
+    @if (!string.IsNullOrWhiteSpace(_statusMsg))
+    {
+        <div style="font-size:0.72rem; color:var(--ink-muted); margin-top:6px;">@_statusMsg</div>
+    }
+</div>
+
+@if (_showNoteModal)
+{
+    <div class="buddy-modal-backdrop" @onclick="CloseModals">
+        <div class="buddy-modal-sheet" @onclick:stopPropagation="true">
+            <h3 style="margin-top:0;">New Note</h3>
+            <input class="buddy-field" placeholder="Note title..." @bind="_newNoteTitle" />
+            <textarea rows="3" class="buddy-field" placeholder="Write something..." @bind="_newNoteBody"></textarea>
+            <select class="buddy-field" @bind="_newNotePriority">
+                <option value="High Priority">High Priority</option>
+                <option value="Productive">Productive</option>
+                <option value="Casual">Casual</option>
+            </select>
+            <div style="display:flex; gap:10px; justify-content:flex-end;">
+                <button class="buddy-btn-ghost" @onclick="CloseModals">Cancel</button>
+                <button class="buddy-btn-primary" @onclick="SaveNewNote">Save Note</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showTaskModal)
+{
+    <div class="buddy-modal-backdrop" @onclick="CloseModals">
+        <div class="buddy-modal-sheet" @onclick:stopPropagation="true">
+            <h3 style="margin-top:0;">New Task</h3>
+            <input class="buddy-field" placeholder="Task title..." @bind="_newTaskTitle" />
+            <div style="display:flex; gap:10px; justify-content:flex-end;">
+                <button class="buddy-btn-ghost" @onclick="CloseModals">Cancel</button>
+                <button class="buddy-btn-primary" @onclick="SaveNewTask">Add Task</button>
+            </div>
+        </div>
+    </div>
+}
+
+<FloatingNavBar ActiveTab="home" OnQuickAdd="OpenNoteModal" />
+
+@code {
+    private UserProfile _profile = new();
+    private List<TaskItem> _tasks = new();
+    private bool _showNoteModal;
+    private bool _showTaskModal;
+    private string _newNoteTitle = "";
+    private string _newNoteBody = "";
+    private string _newNotePriority = "High Priority";
+    private string _newTaskTitle = "";
+    private string _statusMsg = "";
+
+    private string Initials => string.IsNullOrWhiteSpace(_profile.DisplayName)
+        ? "MB"
+        : string.Concat(_profile.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p[0])).ToUpper();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _profile = await Storage.GetProfileAsync();
+        _tasks = await Storage.GetTasksAsync();
+    }
+
+    private void OpenNoteModal()
+    {
+        _newNoteTitle = "";
+        _newNoteBody = "";
+        _showNoteModal = true;
+        _showTaskModal = false;
+    }
+
+    private void OpenTaskModal()
+    {
+        _newTaskTitle = "";
+        _showTaskModal = true;
+        _showNoteModal = false;
+    }
+
+    private void CloseModals()
+    {
+        _showNoteModal = false;
+        _showTaskModal = false;
+    }
+
+    private async Task SaveNewNote()
+    {
+        if (string.IsNullOrWhiteSpace(_newNoteTitle)) return;
+
+        var note = new NoteItem
+        {
+            Title = _newNoteTitle.Trim(),
+            Body = _newNoteBody.Trim(),
+            Priority = _newNotePriority,
+            Tag = "Recent",
+            AccentColor = _newNotePriority == "High Priority" ? "#EFE9FF" : "#E6F4FF"
+        };
+
+        await Storage.SaveNoteAsync(note);
+        _showNoteModal = false;
+        Nav.NavigateTo("/notes");
+    }
+
+    private async Task SaveNewTask()
+    {
+        if (string.IsNullOrWhiteSpace(_newTaskTitle)) return;
+
+        var task = new TaskItem { Title = _newTaskTitle.Trim() };
+        await Storage.SaveTaskAsync(task);
+        _tasks = await Storage.GetTasksAsync();
+        _showTaskModal = false;
+        _statusMsg = "Task saved to IndexedDB.";
+    }
+
+    private async Task BumpProgress()
+    {
+        _profile.SetupProgress = _profile.SetupProgress >= 100 ? 20 : _profile.SetupProgress + 10;
+        await Storage.SaveProfileAsync(_profile);
+    }
+
+    private async Task SaveScratchPad()
+    {
+        await Storage.SaveProfileAsync(_profile);
+        _statusMsg = "Saved offline";
+    }
+}

@@ -1,0 +1,30 @@
+@inject NavigationManager Nav
+
+<div class="buddy-bottom-nav-wrap">
+    <nav class="buddy-bottom-nav" aria-label="Primary Navigation">
+        <button class="buddy-nav-plus" title="Quick Add" @onclick="OnQuickAdd">+</button>
+
+        <button class="buddy-nav-btn @(ActiveTab == "home" ? "active" : "")"
+                @onclick='() => Nav.NavigateTo("/")'>
+            <span>🏠</span>
+            @if (ActiveTab == "home") { <span>Home</span> }
+        </button>
+
+        <button class="buddy-nav-btn @(ActiveTab == "notes" ? "active" : "")"
+                @onclick='() => Nav.NavigateTo("/notes")'>
+            <span>📝</span>
+            @if (ActiveTab == "notes") { <span>Notes</span> }
+        </button>
+
+        <button class="buddy-nav-btn @(ActiveTab == "calendar" ? "active" : "")"
+                @onclick='() => Nav.NavigateTo("/calendar")'>
+            <span>📅</span>
+            @if (ActiveTab == "calendar") { <span>Calendar</span> }
+        </button>
+    </nav>
+</div>
+
+@code {
+    [Parameter] public string ActiveTab { get; set; } = "home";
+    [Parameter] public EventCallback OnQuickAdd { get; set; }
+}
